@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendar Advent – Decembrie</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fbf4ee;--surface:#fff;--text:#2b1d1d;--muted:#7a6a6a;--red:#b3263a;--green:#2f7d4f;--door:#b3263a;--door2:#8f1c2d;--gold:#d9a441;--line:#e8d9cf}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1214;--surface:#2a1d20;--text:#f6ebe6;--muted:#b7a39e;--red:#e0566a;--green:#5bbf83;--door:#9c2234;--door2:#751a28;--gold:#e8b85a;--line:#43302f}}
+:root[data-theme="dark"]{--bg:#1a1214;--surface:#2a1d20;--text:#f6ebe6;--muted:#b7a39e;--red:#e0566a;--green:#5bbf83;--door:#9c2234;--door2:#751a28;--gold:#e8b85a;--line:#43302f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Georgia,"Times New Roman",serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{text-align:center;margin:4px 0;font-size:1.7rem}
+.sub{text-align:center;color:var(--muted);margin:0 0 14px;font-family:system-ui,sans-serif;font-size:.9rem}
+.score{display:flex;justify-content:center;gap:10px;font-family:system-ui,sans-serif;margin-bottom:18px}
+.score span{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.door{aspect-ratio:1;border:0;border-radius:12px;background:linear-gradient(145deg,var(--door),var(--door2));color:#fff;font:700 1.5rem Georgia,serif;cursor:pointer;position:relative;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.door small{display:block;font:600 .65rem system-ui,sans-serif;opacity:.9;margin-top:2px}
+.door.done{background:var(--surface);color:var(--text);border:2px solid var(--gold)}
+.door.locked{opacity:.45;cursor:not-allowed}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.modal.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px))}
+.top{display:flex;justify-content:space-between;align-items:center;font-family:system-ui,sans-serif;color:var(--muted);font-size:.85rem}
+.x{background:none;border:0;font-size:1.6rem;color:var(--muted);cursor:pointer}
+.q{font-size:1.2rem;margin:10px 0 14px;line-height:1.35}
+.opt{display:block;width:100%;text-align:left;background:var(--bg);color:var(--text);border:2px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;font:1rem system-ui,sans-serif;cursor:pointer}
+.opt.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,var(--surface))}
+.opt.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 18%,var(--surface))}
+.opt:disabled{cursor:default}
+.fb{font-family:system-ui,sans-serif;margin:12px 0;padding:12px;border-radius:10px;background:var(--bg);line-height:1.45}
+.fb b.g{color:var(--green)}.fb b.r{color:var(--red)}
+.next{background:var(--red);color:#fff;border:0;border-radius:10px;padding:12px 18px;font:600 1rem system-ui,sans-serif;cursor:pointer;width:100%}
+.reset{display:block;margin:22px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;font:.8rem system-ui,sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 Calendar Advent</h1>
+  <p class="sub">Deschide căsuța și răspunde la întrebări. 1 punct pentru fiecare răspuns corect.</p>
+  <div class="score"><span id="pts">0 puncte</span><span id="cnt">0 / 31 căsuțe</span></div>
+  <div class="grid" id="grid"></div>
+  <button class="reset" id="reset">Resetează progresul</button>
+</div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* ============ CONFIGURARE ============
+   Adaugă întrebările aici. Fiecare zi poate avea mai multe întrebări.
+   correct = indexul răspunsului corect (începe de la 0).
+   LOCK_BY_DATE = true → căsuțele se deschid doar în ziua respectivă. */
+const LOCK_BY_DATE = false;
+const QUESTIONS = {
+  2: [
+    { q: "În ce țară a apărut tradiția împodobirii bradului de Crăciun?", options: ["Islanda", "SUA", "Germania", "Finlanda"], correct: 2,
+      why: "Tradiția bradului împodobit a apărut în spațiul german, în secolul al XVI-lea, și s-a răspândit apoi în restul Europei și în lume." }
+  ],
+  1: [
+    { q: "În filmul „Singur acasă 2”, în ce oraș se desfășoară cea mai mare parte a acțiunii?", options: ["Londra", "New York", "Paris", "Washington DC"], correct: 1,
+      why: "Kevin se rătăcește de familie și ajunge singur în New York, unde stă la hotelul Plaza și se confruntă din nou cu hoții." }
+  ],
+  3: [
+    { q: "ELIZA este:", options: ["un program timpuriu de procesare a limbajului natural", "un model de self-prompting", "primul AI creat", "un asistent vocal modern"], correct: 0,
+      why: "ELIZA a fost creat în anii 1960 de Joseph Weizenbaum la MIT și simula o conversație prin potrivire de tipare în text, fiind unul dintre primele programe de procesare a limbajului natural. Nu a fost primul AI și nu are legătură cu self-prompting." }
+  ],
+  5: [
+    { q: "Ai un buget total de 100 de monede de aur pentru a cumpăra cadouri. O mașinuță costă 15 monede, iar o păpușă costă 10 monede. Dacă ai cumpărat deja 4 mașinuțe, câte păpuși mai poți cumpăra de restul banilor?", options: ["6", "4", "10", "5"], correct: 1,
+      why: "4 mașinuțe costă 4 × 15 = 60 de monede. Rămân 100 − 60 = 40 de monede, iar 40 : 10 = 4 păpuși." }
+  ],
+  4: [
+    { q: "Ce măsoară testul Turing?", options: ["Viteza de calcul a unui procesor", "Capacitatea unei mașini de a se comporta într-o conversație ca un om", "Cantitatea de date folosită la antrenarea unui model", "Consumul de energie al unui program"], correct: 1,
+      why: "Propus de Alan Turing în 1950, testul verifică dacă o persoană poate deosebi, într-o conversație în text, o mașină de un om. Dacă nu poate, mașina trece testul." }
+  ],
+  6: [
+    { q: "Ce face un perceptron, cel mai simplu model de neuron artificial?", options: ["Sortează datele de intrare în ordine crescătoare", "Calculează o sumă ponderată a intrărilor și o compară cu un prag pentru a produce ieșirea", "Stochează istoricul conversației unui chatbot", "Generează răspunsuri prin potrivire de tipare în text"], correct: 1,
+      why: "Perceptronul înmulțește fiecare intrare cu o pondere, adună rezultatele și aplică o funcție de activare (un prag) pentru a decide ieșirea. Ponderile se ajustează în timpul antrenării, iar mai mulți perceptroni conectați formează baza rețelelor neuronale." }
+  ],
+  7: [
+    { q: "Ce se face în mod tradițional în satele românești pe 20 decembrie, de Ignat?", options: ["Se taie porcul", "Se merge cu Plugușorul", "Se colindă cu Steaua", "Se împodobește Sorcova"], correct: 0,
+      why: "Ignatul, pe 20 decembrie, este ziua în care se taie porcul, din care gospodinele pregătesc apoi cârnați, tobă, jumări și alte preparate pentru masa de Crăciun." }
+  ]
+};
+/* ================================== */
+
+const DAYS = 31;
+const KEY = "advent-state-v1";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const qs = d => QUESTIONS[d] || [];
+const answers = d => state[d] || [];
+const isDone = d => qs(d).length > 0 && answers(d).length >= qs(d).length;
+const unlocked = d => {
+  if (!LOCK_BY_DATE) return true;
+  const n = new Date();
+  return n.getMonth() === 11 ? n.getDate() >= d : n.getMonth() > 11;
+};
+
+function points() {
+  let p = 0;
+  for (let d = 1; d <= DAYS; d++) qs(d).forEach((q, i) => { if (answers(d)[i] === q.correct) p++; });
+  return p;
+}
+function dayPoints(d) { return qs(d).filter((q, i) => answers(d)[i] === q.correct).length; }
+
+function render() {
+  const g = $("grid"); g.innerHTML = "";
+  let done = 0;
+  for (let d = 1; d <= DAYS; d++) {
+    const b = document.createElement("button");
+    b.className = "door" + (isDone(d) ? " done" : "") + (unlocked(d) ? "" : " locked");
+    if (isDone(d)) done++;
+    b.innerHTML = d + (isDone(d) ? "<small>" + dayPoints(d) + "/" + qs(d).length + " ✓</small>" : "");
+    b.onclick = () => { if (unlocked(d)) openDoor(d); };
+    g.appendChild(b);
+  }
+  const tot = Object.values(QUESTIONS).reduce((a, x) => a + x.length, 0);
+  $("pts").textContent = points() + (points() === 1 ? " punct" : " puncte") + (tot ? " din " + tot : "");
+  $("cnt").textContent = done + " / " + DAYS + " căsuțe";
+}
+
+function close() { $("modal").classList.remove("open"); render(); }
+$("modal").onclick = e => { if (e.target.id === "modal") close(); };
+
+function openDoor(d) {
+  $("modal").classList.add("open");
+  const list = qs(d);
+  if (!list.length) {
+    $("sheet").innerHTML = '<div class="top"><span>Ziua ' + d + '</span><button class="x" id="x">×</button></div><p class="q">Întrebările pentru această zi vor apărea în curând 🎁</p>';
+    $("x").onclick = close; return;
+  }
+  const idx = Math.min(answers(d).length, list.length);
+  idx >= list.length ? showResult(d) : showQuestion(d, idx);
+}
+
+function showQuestion(d, i, picked) {
+  const q = qs(d)[i], answered = picked !== undefined;
+  const sh = $("sheet");
+  sh.innerHTML = '<div class="top"><span>Ziua ' + d + ' · întrebarea ' + (i + 1) + ' din ' + qs(d).length +
+    '</span><button class="x" id="x">×</button></div><p class="q"></p><div id="opts"></div><div id="fb"></div>';
+  sh.querySelector(".q").textContent = q.q;
+  $("x").onclick = close;
+  q.options.forEach((t, k) => {
+    const b = document.createElement("button");
+    b.className = "opt"; b.textContent = t;
+    if (answered) {
+      b.disabled = true;
+      if (k === q.correct) b.classList.add("ok");
+      else if (k === picked) b.classList.add("bad");
+    } else b.onclick = () => choose(d, i, k);
+    $("opts").appendChild(b);
+  });
+  if (answered) {
+    const ok = picked === q.correct;
+    const fb = $("fb");
+    fb.innerHTML = '<div class="fb"></div>';
+    fb.firstChild.innerHTML = ok
+      ? '<b class="g">Corect! +1 punct</b><br>'
+      : '<b class="r">Greșit · 0 puncte</b><br>Răspunsul corect: <b></b><br>';
+    if (!ok) fb.firstChild.querySelector("b:last-of-type").textContent = q.options[q.correct];
+    fb.firstChild.appendChild(document.createTextNode("Motiv: " + q.why));
+    const n = document.createElement("button");
+    n.className = "next";
+    n.textContent = i + 1 < qs(d).length ? "Următoarea întrebare" : "Vezi rezultatul";
+    n.onclick = () => i + 1 < qs(d).length ? showQuestion(d, i + 1) : showResult(d);
+    fb.appendChild(n);
+  }
+}
+
+function choose(d, i, k) {
+  state[d] = answers(d).slice(); state[d][i] = k; save();
+  showQuestion(d, i, k);
+}
+
+function showResult(d) {
+  $("sheet").innerHTML = '<div class="top"><span>Ziua ' + d + '</span><button class="x" id="x">×</button></div>' +
+    '<p class="q">🎉 Ai obținut ' + dayPoints(d) + ' din ' + qs(d).length + ' puncte.</p><button class="next" id="ok">Înapoi la calendar</button>';
+  $("x").onclick = close; $("ok").onclick = close;
+}
+
+$("reset").onclick = () => {
+  if (confirm("Sigur vrei să ștergi tot progresul?")) { state = {}; save(); render(); }
+};
+render();
+</script>
+</body>
+</html>
